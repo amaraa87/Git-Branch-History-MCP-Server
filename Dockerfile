@@ -11,7 +11,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy source
-COPY src/ ./src/
+COPY server.py .
 
 # Create data directory for SQLite
 RUN mkdir -p /data
@@ -20,6 +20,8 @@ RUN mkdir -p /data
 ENV HISTORY_DB_DIR=/data
 ENV MAX_TOKENS=100000
 ENV COMPACT_THRESHOLD=0.75
+ENV HOST_MOUNT_PREFIX=""
+ENV CONTAINER_MOUNT_POINT=/host
 
 # Run with stdio transport (Docker Desktop MCP uses stdio)
-ENTRYPOINT ["python", "src/server.py"]
+ENTRYPOINT ["python", "server.py"]

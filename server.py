@@ -29,6 +29,11 @@ MAX_TOKENS_ESTIMATE = int(os.environ.get("MAX_TOKENS", "100000"))
 COMPACT_THRESHOLD = float(os.environ.get("COMPACT_THRESHOLD", "0.75"))  # 75% of max
 CHARS_PER_TOKEN = 4  # rough estimate
 
+# Host-to-container path mapping for Docker Desktop MCP
+# When running in Docker, host paths like /Users/name/projects are mounted at /host/projects
+HOST_MOUNT_PREFIX = os.environ.get("HOST_MOUNT_PREFIX", "")  # e.g., "/Users/amarsanaajagal"
+CONTAINER_MOUNT_POINT = os.environ.get("CONTAINER_MOUNT_POINT", "/host")
+
 # ─── Database Setup ──────────────────────────────────────────────────────────
 
 def get_db() -> sqlite3.Connection:
@@ -92,11 +97,26 @@ def estimate_tokens(text: str) -> int:
     return len(text) // CHARS_PER_TOKEN
 
 
+def to_container_path(host_path: str) -> str:
+    """Map a host filesystem path to the container mount path."""
+    if HOST_MOUNT_PREFIX and host_path.startswith(HOST_MOUNT_PREFIX):
+        return CONTAINER_MOUNT_POINT + host_path[len(HOST_MOUNT_PREFIX):]
+    # If path already starts with container mount point, or no mapping configured
+    if os.path.exists(host_path):
+        return host_path
+    # Try under the container mount point as a fallback
+    candidate = CONTAINER_MOUNT_POINT + host_path
+    if os.path.exists(candidate):
+        return candidate
+    return host_path
+
+
 def get_current_branch(repo_path: str) -> Optional[str]:
     """Get the current Git branch for a repo path."""
+    container_path = to_container_path(repo_path)
     try:
         result = subprocess.run(
-            ["git", "-C", repo_path, "branch", "--show-current"],
+            ["git", "-C", container_path, "branch", "--show-current"],
             capture_output=True, text=True, timeout=5
         )
         if result.returncode == 0:
@@ -151,7 +171,7 @@ def get_or_create_branch_history(
 # ─── MCP Server ──────────────────────────────────────────────────────────────
 
 @asynccontextmanager
-async def app_lifespan():
+async def app_lifespan(app):
     """Initialize database on startup."""
     init_db()
     yield {}
