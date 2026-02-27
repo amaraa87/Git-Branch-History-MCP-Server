@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "git-branch-history": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "-v", "/path/to/your/repos:/repos:ro",
+        "-v", "git-branch-history-data:/data",
+        "git-branch-history-mcp"
+      ],
+      "env": {
+        "MAX_TOKENS": "100000",
+        "COMPACT_THRESHOLD": "0.75"
+      }
+    }
+  }
+}
